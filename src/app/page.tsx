@@ -1,67 +1,190 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import * as React from "react";
+import {
+  Download,
+  FileText,
+  Printer,
+  RotateCcw,
+  Sparkles,
+  Loader2,
+} from "lucide-react";
+import {
+  SAMPLE_JOB_ORDER,
+  createEmptyJobOrder,
+  getTodayIsoDate,
+  type JobOrderData,
+} from "@/types/job-order";
+import { JobOrderForm } from "@/components/JobOrderForm";
+import { JobOrderPreview } from "@/components/JobOrderPreview";
+import { downloadJobOrderPdf } from "@/lib/pdf";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+
+export default function HomePage() {
+  const [data, setData] = React.useState<JobOrderData>(() =>
+    createEmptyJobOrder()
+  );
+  const [mobileTab, setMobileTab] = React.useState<"form" | "preview">("form");
+  const [isExporting, setIsExporting] = React.useState(false);
+  const sheetRef = React.useRef<HTMLDivElement | null>(null);
+
+  const handleDownloadPdf = async () => {
+    if (!sheetRef.current || isExporting) return;
+    setIsExporting(true);
+    try {
+      const safeCase = (data.caseId || "Draft")
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const safePatient = data.patientName
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]+/g, "_");
+      const filename = safePatient
+        ? `OrthoWerk_JobOrder_${safeCase}_${safePatient}.pdf`
+        : `OrthoWerk_JobOrder_${safeCase}.pdf`;
+
+      await downloadJobOrderPdf(sheetRef.current, filename);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <div className="min-h-screen bg-slate-100/80">
+      {/* Top Action Bar */}
+      <header className="no-print sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/orthowerk-logo.png"
+              alt="OrthoWerk"
+              className="h-7 w-auto object-contain"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <div className="hidden h-5 w-px bg-slate-200 sm:block" />
+            <div className="hidden sm:block">
+              <h1 className="text-sm font-bold text-[#1B3A6B]">
+                Laboratory Job Order Generator
+              </h1>
+              <p className="text-xs text-slate-500">
+                Single-page Internal Work Order &amp; Quality Record
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setData(SAMPLE_JOB_ORDER)}
+              className="gap-1.5"
+            >
+              <Sparkles className="size-3.5 text-[#2E6DB4]" />
+              <span className="hidden sm:inline">Load Sample</span>
+              <span className="sm:hidden">Sample</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setData(createEmptyJobOrder(getTodayIsoDate()))}
+              className="gap-1.5"
+            >
+              <RotateCcw className="size-3.5" />
+              <span className="hidden sm:inline">Clear</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handlePrint}
+              className="gap-1.5"
+            >
+              <Printer className="size-3.5" />
+              <span className="hidden md:inline">Print / Save PDF</span>
+              <span className="md:hidden">Print</span>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleDownloadPdf}
+              disabled={isExporting}
+              className="gap-1.5 bg-[#1B3A6B] text-white hover:bg-[#152e56]"
+            >
+              {isExporting ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Download className="size-3.5" />
+              )}
+              <span>{isExporting ? "Generating..." : "Download PDF"}</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Mobile/Tablet View Switcher */}
+        <div className="border-t border-slate-100 px-4 py-2 lg:hidden">
+          <Tabs
+            value={mobileTab}
+            onValueChange={(val) => setMobileTab(val as "form" | "preview")}
           >
-            Documentation
-          </a>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="form" className="gap-1.5">
+                <FileText className="size-3.5" />
+                Enter Details
+              </TabsTrigger>
+              <TabsTrigger value="preview" className="gap-1.5">
+                <Printer className="size-3.5" />
+                PDF Preview
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+      </header>
+
+      {/* Main Split Workspace */}
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+          {/* Form Column */}
+          <section
+            className={cn(
+              "no-print lg:col-span-5",
+              mobileTab !== "form" && "hidden lg:block"
+            )}
+          >
+            <JobOrderForm data={data} onChange={setData} />
+          </section>
+
+          {/* Live A4 Preview Column (kept mounted for instant PDF & print) */}
+          <section
+            className={cn(
+              "print-only-container lg:sticky lg:top-20 lg:col-span-7",
+              mobileTab !== "preview" && "hidden lg:block"
+            )}
+          >
+            <div className="no-print mb-2.5 flex items-center justify-between px-1">
+              <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                Live A4 Job Order Preview (Page 1 Only)
+              </span>
+              <span className="text-xs text-slate-400">
+                Updates automatically as you type
+              </span>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-200/70 p-3 shadow-inner sm:p-5 print:border-none print:bg-transparent print:p-0 print:shadow-none">
+              <div className="mx-auto w-full max-w-[794px] bg-white shadow-md print:shadow-none">
+                <JobOrderPreview data={data} sheetRef={sheetRef} />
+              </div>
+            </div>
+          </section>
         </div>
       </main>
     </div>
